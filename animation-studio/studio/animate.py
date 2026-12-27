@@ -1,0 +1,282 @@
+"""원본 삽화 한 장을 부위별로 움직여 장면 클립을 만든다. 로컬 CPU만 쓰며 비용이 없다.
+
+그림을 새로 그리지 않고 원본 픽셀을 옮기므로 캐릭터 모양과 원소 기호가 유지된다.
+좌표는 모두 원본 그림 기준 0~1 비율이다. 설정 형식은 README의 rig 항목을 본다.
+"""
+import subprocess
+
+import cv2
+import numpy as np
+
+W, H, FPS = 1920, 1080, 30
+
+
+def _ease(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def fit(image):
+    """자르지 않고 1920x1080 안에 맞춘다. 남는 곳은 단색. (캔버스, 그림 영역)"""
+    h, w = image.shape[:2]
+    k = min(W / w, H / h)
+    nw, nh = round(w * k), round(h * k)
+    small = cv2.resize(image, (nw, nh), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+    x, y = (W - nw) // 2, (H - nh) // 2
+    canvas = np.zeros((H, W, 3), np.uint8)
+    canvas[y:y + nh, x:x + nw] = small
+    return canvas, (x, y, nw, nh)
+
+
+class Scene:
+    def __init__(self, image, rig, duration):
+        self.base, self.box = fit(image)
+        self.rig, self.dur = rig, duration
+        self.gx, self.gy = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
+        self.parts = [self._part(p) for p in rig.get("parts", [])]
+        self.waves = [(w, self._mask(w["shape"], w.get("feather", .03))) for w in rig.get("waves", [])]
+        rng = np.random.default_rng(rig.get("seed", 1))
+        self.fx = [(f, self._particles(f, rng)) for f in rig.get("fx", [])]
+        # 오려낸 부위가 떠난 자리는 주변 배경으로 메운다
+        cut = [p for p in self.parts if p["cutout"]]
+        self.plate = self.base
+        if cut:
+            hole = (np.maximum.reduce([p["mask"] for p in cut]) > .02).astype(np.uint8)
+            hole = cv2.dilate(hole, np.ones((9, 9), np.uint8))
+            s = cv2.inpaint(cv2.resize(self.base, (W // 2, H // 2)), cv2.resize(hole, (W // 2, H // 2)), 6, cv2.INPAINT_TELEA)
+            fill, m = cv2.resize(s, (W, H)), cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 2)[..., None]
+            self.plate = (self.base * (1 - m) + fill * m).astype(np.uint8)
+
+    def px(self, x, y):
+        bx, by, bw, bh = self.box
+        return bx + x * bw, by + y * bh
+
+    def _mask(self, shape, feather):
+        """shape: [cx, cy, rx, ry] 타원 또는 [[x, y], ...] 다각형."""
+        m = np.zeros((H, W), np.float32)
+        if isinstance(shape[0], (int, float)):
+            c = tuple(round(v) for v in self.px(shape[0], shape[1]))
+            cv2.ellipse(m, c, (round(shape[2] * self.box[2]), round(shape[3] * self.box[3])), 0, 0, 360, 1, -1)
+        else:
+            cv2.fillPoly(m, [np.array([self.px(*p) for p in shape], np.int32)], 1)
+        return cv2.GaussianBlur(m, (0, 0), feather * self.box[3]) if feather else m
+
+    def _part(self, p):
+        cutout = p.get("cutout", False)
+        if cutout:
+            rough = self._mask(p["shape"], 0).astype(np.uint8)
+            if p.get("refine", True):
+                k = np.ones((round(.02 * H),) * 2, np.uint8)
+                gc = np.where(rough, cv2.GC_PR_FGD, cv2.GC_BGD).astype(np.uint8)
+                gc[cv2.erode(rough, k, iterations=3) > 0] = cv2.GC_FGD
+                cv2.setRNGSeed(1)
+                cv2.grabCut(self.base, gc, None, np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK)
+                rough = ((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)).astype(np.uint8)
+                rough = cv2.morphologyEx(rough, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+            mask = cv2.GaussianBlur(rough.astype(np.float32), (0, 0), 1.2)
+        else:
+            mask = self._mask(p["shape"], p.get("feather", .04))
+        eyes = [(e, self._mask(e["shape"], 0), np.array(self.base[tuple(int(v) for v in self.px(*e["skin"])[::-1])], np.float32))
+                for e in p.get("eyes", [])]
+        return {"cfg": p, "cutout": cutout, "mask": mask, "eyes": eyes, "pivot": self.px(*p["pivot"])}
+
+    def pose(self, p, t):
+        """시간 t의 이동, 회전, 크기. 움직임은 여러 개를 더해 쓴다."""
+        dx = dy = rot = 0.0
+        sx = sy = 1.0
+        for m in p["cfg"].get("motions", []):
+            kind, amp = m["kind"], m.get("amp", .01)
+            period = m.get("period", 2.0)
+            a, b = m.get("start", 0), m.get("end", self.dur)
+            env = _ease((t - a) / .3) * _ease((b - t) / .3) if ("start" in m or "end" in m) else 1
+            s = np.sin(2 * np.pi * (t / period + m.get("phase", 0))) * env
+            if kind == "breathe":
+                sy += amp * s
+                sx -= amp * .6 * s
+            elif kind == "sway":
+                rot += np.degrees(amp) * s
+            elif kind == "float":
+                dy += amp * H * s
+                dx += amp * .5 * H * np.cos(2 * np.pi * (t / period / 2 + m.get("phase", 0))) * env
+            elif kind == "shake":
+                dx += amp * H * np.sin(2 * np.pi * 9 * t) * env
+            elif kind == "hop" and a <= t <= b:
+                u = ((t - a) % period) / period     # 웅크림, 도약, 착지
+                air = np.clip((u - .2) / .6, 0, 1)
+                dy -= amp * H * 4 * air * (1 - air)
+                crouch = _ease(u / .1) * _ease((.2 - u) / .1) + _ease((u - .8) / .08) * _ease((1 - u) / .12)
+                stretch = np.sin(np.pi * air) * .05
+                sy += stretch - .10 * crouch
+                sx += .08 * crouch - stretch * .5
+            elif kind == "move":                    # to만큼 이동 (그림 비율)
+                k = _ease((t - a) / max(b - a, .01))
+                dx += m["to"][0] * self.box[2] * k
+                dy += m["to"][1] * self.box[3] * k
+        return dx, dy, rot, sx, sy
+
+    def _matrix(self, p, t):
+        dx, dy, rot, sx, sy = self.pose(p, t)
+        c, s = np.cos(np.radians(rot)), np.sin(np.radians(rot))
+        px, py = p["pivot"]
+        A = np.array([[c * sx, -s * sy], [s * sx, c * sy]])
+        return np.column_stack([A, np.array([px + dx, py + dy]) - A @ np.array([px, py])])
+
+    def _blink(self, img, p, t):
+        for e, mask, skin in p["eyes"]:
+            every = e.get("every", 3.1)
+            u = (t + e.get("phase", 0)) % every
+            shut = _ease(u / .07) * _ease((.2 - u) / .08) if u < .2 else 0
+            if shut <= .02:
+                continue
+            cx, cy = self.px(*e["shape"][:2])
+            rx, ry = e["shape"][2] * self.box[2], e["shape"][3] * self.box[3]
+            lid = mask * (self.gy < cy - ry + 2 * ry * shut)
+            lid = cv2.GaussianBlur(lid.astype(np.float32), (0, 0), 1)[..., None]
+            img = (img * (1 - lid) + skin * lid).astype(np.uint8)
+            if shut > .8:
+                cv2.ellipse(img, (round(cx), round(cy)), (round(rx * .85), max(1, round(ry * .35))), 0, 10, 170, (40, 30, 30),
+                            max(2, round(ry * .14)), cv2.LINE_AA)
+        return img
+
+    @staticmethod
+    def _particles(f, rng):
+        return rng.random((f.get("count", 30), 6))
+
+    def _draw_fx(self, img, f, seeds, t):
+        a, b = f.get("start", 0), f.get("end", self.dur)
+        env = float(_ease((t - a) / .4) * _ease((b - t) / .4)) if ("start" in f or "end" in f) else 1.0
+        if env <= 0:
+            return img
+        x0, y0, x1, y1 = f.get("area", [0, 0, 1, 1])
+        color = np.array(f.get("color", [255, 255, 255])[::-1], np.float32)
+        kind, size = f["kind"], f.get("size", .008) * H
+        layer = np.zeros((H // 2, W // 2), np.float32)
+
+        def at(x, y):
+            u, v = self.px(x0 + x * (x1 - x0), y0 + y * (y1 - y0))
+            return u / 2, v / 2
+
+        if kind == "glow":
+            u, v = at(.5, .5)
+            r = f.get("size", .1) * H / 2
+            pulse = .6 + .4 * np.sin(2 * np.pi * t / f.get("period", 1.5))
+            layer = np.exp(-((self.gx[::2, ::2] / 2 - u) ** 2 + (self.gy[::2, ::2] / 2 - v) ** 2) / (2 * r * r)).astype(np.float32) * pulse
+        elif kind == "bolt":
+            rng = np.random.default_rng(int(t * 12))
+            if rng.random() < .75:
+                n = 14
+                pts = np.array([at(i / n, .5) for i in range(n + 1)])
+                pts[1:-1, 1] += rng.uniform(-1, 1, n - 1) * abs(at(0, 1)[1] - at(0, 0)[1]) / 2
+                line = [np.int32(pts * 8)]
+                cv2.polylines(layer, line, False, 1, max(1, round(size / 3)), cv2.LINE_AA, 3)
+                layer = np.maximum(layer, cv2.GaussianBlur(layer, (0, 0), 6) * 1.6)
+        else:
+            for r in seeds:
+                life = (t / (f.get("period", 3) * (.7 + .6 * r[2])) + r[3]) % 1
+                fade = np.sin(np.pi * life)
+                x, y, s = r[0], r[1], size / 2 * (.5 + r[4])
+                if kind in ("rise", "bubble"):
+                    y, x = 1 - life, x + .02 * np.sin(6 * life + 9 * r[5])
+                elif kind == "fall":
+                    y, x = life, x + .06 * np.sin(5 * life + 9 * r[5])
+                u, v = at(x, y)
+                c = (round(u * 8), round(v * 8))
+                if kind == "twinkle":
+                    for d in ((1, 0), (0, 1)):
+                        L = s * 2.5 * fade
+                        p, q = (round((u - L * d[0]) * 8), round((v - L * d[1]) * 8)), (round((u + L * d[0]) * 8), round((v + L * d[1]) * 8))
+                        cv2.line(layer, p, q, float(fade), 1, cv2.LINE_AA, 3)
+                    cv2.circle(layer, c, round(s * 4 * fade), float(fade), -1, cv2.LINE_AA, 3)
+                elif kind == "bubble":
+                    cv2.circle(layer, c, round(s * 8), float(fade), 1, cv2.LINE_AA, 3)
+                else:
+                    cv2.circle(layer, c, round(s * 8), float(fade), -1, cv2.LINE_AA, 3)
+        alpha = np.clip(cv2.resize(layer, (W, H)) * env * f.get("opacity", .9), 0, 1)
+        x, y, w, h = self.box      # 여백에는 그리지 않는다
+        region = img[y:y + h, x:x + w].astype(np.float32)
+        m = alpha[y:y + h, x:x + w, None]
+        img[y:y + h, x:x + w] = (region * (1 - m) + color * m).astype(np.uint8)
+        return img
+
+    def frame(self, t):
+        mx, my = self.gx.copy(), self.gy.copy()
+        for w, m in self.waves:
+            amp, L, sp = w.get("amp", .004) * H, w.get("length", .15) * H, w.get("period", 2.5)
+            ph = 2 * np.pi * t / sp
+            mx += m * amp * np.sin(2 * np.pi * self.gy / L + ph)
+            my += m * amp * .6 * np.sin(2 * np.pi * self.gx / (L * 1.3) + ph * .8)
+        src = self.plate
+        for p in self.parts:
+            if p["cutout"]:
+                continue
+            src = self._blink(src, p, t)
+            inv = cv2.invertAffineTransform(self._matrix(p, t))
+            mx += p["mask"] * (inv[0, 0] * self.gx + inv[0, 1] * self.gy + inv[0, 2] - self.gx).astype(np.float32)
+            my += p["mask"] * (inv[1, 0] * self.gx + inv[1, 1] * self.gy + inv[1, 2] - self.gy).astype(np.float32)
+        x, y, w, h = self.box      # 여백의 검은색이 그림 안으로 끌려오지 않게 한다
+        np.clip(mx, x, x + w - 1, out=mx)
+        np.clip(my, y, y + h - 1, out=my)
+        img = cv2.remap(src, mx, my, cv2.INTER_CUBIC)
+        if w < W or h < H:
+            keep = np.zeros((H, W, 1), np.uint8)
+            keep[y:y + h, x:x + w] = 1
+            img *= keep
+        for f, seeds in self.fx:
+            if f.get("behind"):
+                img = self._draw_fx(img, f, seeds, t)
+        for p in self.parts:
+            if p["cutout"]:
+                M = self._matrix(p, t)
+                layer = cv2.warpAffine(self._blink(self.base, p, t), M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+                a = cv2.warpAffine(p["mask"], M, (W, H))[..., None]
+                img = (img * (1 - a) + layer * a).astype(np.uint8)
+        for f, seeds in self.fx:
+            if not f.get("behind"):
+                img = self._draw_fx(img, f, seeds, t)
+        return self._camera(img, t)
+
+    def _camera(self, img, t):
+        c = self.rig.get("camera")
+        if not c:
+            return img
+        k = _ease(t / self.dur)
+        z = c.get("from", 1.0) + (c.get("to", 1.0) - c.get("from", 1.0)) * k
+        if z <= 1:
+            return img
+        fx, fy = self.px(*c.get("focus", [.5, .5]))
+        M = np.float32([[z, 0, fx * (1 - z)], [0, z, fy * (1 - z)]])
+        return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+
+    def overlay(self):
+        """부위 위치 확인용 그림: 격자, 마스크 윤곽, 회전축, 눈."""
+        img = self.base.copy()
+        for i in range(1, 10):
+            for p, q in (((i / 10, 0), (i / 10, 1)), ((0, i / 10), (1, i / 10))):
+                a, b = (tuple(round(v) for v in self.px(*z)) for z in (p, q))
+                cv2.line(img, a, b, (255, 255, 255), 1)
+                cv2.putText(img, f".{i}", (a[0] + 3, a[1] + 22), 0, .7, (0, 0, 255), 2)
+        for p in self.parts:
+            for m, col in [(p["mask"], (0, 255, 0))] + [(e[1], (255, 0, 255)) for e in p["eyes"]]:
+                cs, _ = cv2.findContours((m > .5).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                cv2.drawContours(img, cs, -1, col, 3)
+            cv2.circle(img, tuple(round(v) for v in p["pivot"]), 8, (0, 0, 255), -1)
+        return img
+
+
+def load_image(path):
+    img = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise SystemExit(f"그림을 읽을 수 없습니다: {path}")
+    return img
+
+
+def render(image_path, rig, duration, out):
+    scene = Scene(load_image(image_path), rig, duration)
+    p = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS),
+                          "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", str(out)],
+                         stdin=subprocess.PIPE)
+    for i in range(round(duration * FPS)):
+        p.stdin.write(scene.frame(i / FPS).tobytes())
+    p.stdin.close()
+    if p.wait():
+        raise RuntimeError("클립 저장 실패")

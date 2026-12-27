@@ -1,21 +1,31 @@
 import argparse
 import json
+import os
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
+from multiprocessing import get_context
 from pathlib import Path
 
-from . import assemble, ingest, qc
+from . import animate, assemble, fetch, ingest, qc
 
 
 def main():
     p = argparse.ArgumentParser(prog="studio")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("ingest", "verify", "plan", "build", "qc", "cost"):
+    for name in ("ingest", "verify", "plan", "animate", "build", "qc", "cost", "fetch"):
         s = sub.add_parser(name)
         s.add_argument("work")
         if name == "ingest":
             s.add_argument("zip")
-        if name in ("plan", "build", "qc"):
+        if name in ("plan", "animate", "build", "qc"):
             s.add_argument("--pilot", action="store_true", help="project.json의 pilot 장면만")
+        if name == "animate":
+            s.add_argument("--scene", help="한 장면만")
+            s.add_argument("--check", action="store_true", help="렌더링 대신 부위 위치 확인 그림만 저장")
+        if name == "fetch":
+            s.add_argument("file_id")
+            s.add_argument("filename")
+            s.add_argument("--size", type=int, help="Drive가 알려준 바이트 수")
         if name == "cost":
             s.add_argument("--add", nargs=4, metavar=("장면", "모델", "크레딧", "메모"))
     a = p.parse_args()
@@ -23,6 +33,8 @@ def main():
 
     if a.cmd == "ingest":
         print(f"{len(ingest.ingest(a.zip, work))}개 파일 인수, 원본 읽기 전용 처리")
+    elif a.cmd == "fetch":
+        print(*fetch.fetch(a.file_id, work / "download" / Path(a.filename).name, a.size))
     elif a.cmd == "verify":
         bad = ingest.verify(work)
         print("변경된 원본:", bad if bad else "없음")
@@ -47,6 +59,27 @@ def main():
                 print(f"{x:7.2f} {y:7.2f}  {c!r}")
             print(f"총 {total:.1f}초", *problems, sep="\n- ")
             raise SystemExit(bool(problems))
+        if a.cmd == "animate":
+            todo = [s for s in scenes if s.get("rig") and a.scene in (None, s["id"])]
+            if not todo:
+                raise SystemExit("rig 설정이 있는 장면이 없습니다")
+            clips = work / "output" / "clips"
+            clips.mkdir(parents=True, exist_ok=True)
+            jobs = []
+            for s in todo:
+                src = work / "source" / s["image"]
+                if a.check:
+                    out = clips / f"check_{s['id']}.jpg"
+                    img = animate.Scene(animate.load_image(src), s["rig"], s["duration"]).overlay()
+                    animate.cv2.imwrite(str(out), img)
+                    print(out)
+                else:
+                    jobs.append((src, s["rig"], s["duration"], clips / f"scene_{s['id']}.mp4"))
+            if jobs:
+                with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) - 1), mp_context=get_context("spawn")) as ex:
+                    for f, j in [(ex.submit(animate.render, *j), j) for j in jobs]:
+                        f.result()
+                        print(j[3])
         if a.cmd == "build":
             print(*assemble.build(work, name, only))
         if a.cmd == "qc":
@@ -60,4 +93,5 @@ def main():
             raise SystemExit(not all(spec.values()))
 
 
-main()
+if __name__ == "__main__":
+    main()
