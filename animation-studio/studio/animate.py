@@ -130,7 +130,11 @@ class Scene:
             cx, cy, rx, ry, *angle = e["shape"]
             hole = self._mask([cx, cy, rx * 1.12, ry * 1.12, *angle], 0).astype(np.uint8)
             x0, y0, x1, y1 = _bbox(hole, 24)
-            lid = cv2.inpaint(self.base[y0:y1, x0:x1], hole[y0:y1, x0:x1], 5, cv2.INPAINT_TELEA)
+            skin, inside = self.base[y0:y1, x0:x1], hole[y0:y1, x0:x1] > 0
+            tone = np.median(skin[~inside], axis=0)  # 눈썹, 외곽선, 옆 물건의 색은 눈꺼풀로 번지지 않게 뺀다
+            odd = np.abs(skin.astype(int) - tone).max(2) > 48
+            odd = cv2.dilate(odd.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+            lid = cv2.inpaint(skin, (inside | odd).astype(np.uint8), 5, cv2.INPAINT_TELEA)
             if "lid" in e:                          # 눈 옆에 다른 물건이 있으면 피부색을 직접 고른다
                 u, v = (round(c) for c in self.px(*e["lid"]))
                 lid[:] = np.median(self.base[v - 4:v + 5, u - 4:u + 5].reshape(-1, 3), axis=0)
