@@ -36,15 +36,18 @@ python3 -m studio verify work/작품            # 원본이 그대로인지 확�
 ```json
 {"camera": {"from": 1.0, "to": 1.05, "focus": [0.5, 0.5]},
  "parts": [{"shape": [0.3, 0.6, 0.1, 0.2], "pivot": [0.3, 0.8], "cutout": true,
-            "eyes": [{"shape": [0.28, 0.5, 0.02, 0.04], "skin": [0.28, 0.44]}],
+            "eyes": [{"shape": [0.28, 0.5, 0.02, 0.04]}],
             "motions": [{"kind": "hop", "amp": 0.1, "period": 1.1, "start": 1, "end": 3}]}],
  "waves": [{"shape": [[0, 0.7], [1, 0.7], [1, 1], [0, 1]], "amp": 0.003}],
  "fx": [{"kind": "twinkle", "area": [0.5, 0.4, 0.9, 0.9], "color": [255, 250, 180]}]}
 ```
 
-- `shape`: 타원 `[cx, cy, rx, ry]` 또는 다각형 `[[x, y], ...]`
+- `shape`: 타원 `[cx, cy, rx, ry, 각도]`(각도 생략 가능), 다각형 `[[x, y], ...]`, 합집합 `{"union": [모양, ...]}`
 - `cutout: true`는 부위를 오려 크게 움직인다. 빠지면 주변과 이어진 채 작게 움직인다.
-- `motions`: `breathe` `sway` `float` `shake` `hop` `move`
+- `motions`: `breathe` `sway` `float` `shake` `hop` `move` `talk`
+- `inner`: 부위 안의 작은 부위(입, 손, 풍선). 부모를 따라가며 따로 움직인다.
+- `flows`: 물·연기처럼 한 방향으로 흐르는 곳. `dir`은 한 주기의 이동량, `period`는 초.
+- `spins`: 소용돌이처럼 도는 원. `center`와 `period`(음수면 반대 방향).
 - `fx`: `rise` `bubble` `fall` `twinkle` `glow` `bolt`
 
 ## 한계

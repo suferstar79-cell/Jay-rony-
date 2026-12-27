@@ -89,7 +89,7 @@ def build(work, name, only=None):
     graph.append(f"[{len(scenes)}:a]loudnorm=I=-18:TP=-2:LRA=9,aresample=48000[aout]")
     target = out / f"{name}.mp4"
     cmd += ["-i", wav, "-filter_complex", ";".join(graph), "-map", "[vout]", "-map", "[aout]",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", "-r", FPS,
+            "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", FPS,
             "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.4f}", "-movflags", "+faststart", target]
     r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, cwd=ass.parent)
     if r.returncode:
