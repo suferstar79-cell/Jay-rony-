@@ -20,7 +20,7 @@ def main():
         if name in ("plan", "animate", "build", "qc"):
             s.add_argument("--pilot", action="store_true", help="project.json의 pilot 장면만")
         if name == "animate":
-            s.add_argument("--scene", help="한 장면만")
+            s.add_argument("--scene", action="append", help="이 장면만 (여러 번 쓸 수 있음)")
             s.add_argument("--check", action="store_true", help="렌더링 대신 부위 위치 확인 그림만 저장")
         if name == "fetch":
             s.add_argument("file_id")
@@ -60,7 +60,7 @@ def main():
             print(f"총 {total:.1f}초", *problems, sep="\n- ")
             raise SystemExit(bool(problems))
         if a.cmd == "animate":
-            todo = [s for s in scenes if s.get("rig") and a.scene in (None, s["id"])]
+            todo = [s for s in scenes if s.get("rig") and (not a.scene or s["id"] in a.scene)]
             if not todo:
                 raise SystemExit("rig 설정이 있는 장면이 없습니다")
             clips = work / "output" / "clips"
@@ -76,7 +76,7 @@ def main():
                 else:
                     jobs.append((src, s["rig"], s["duration"], clips / f"scene_{s['id']}.mp4"))
             if jobs:
-                with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) - 1), mp_context=get_context("spawn")) as ex:
+                with ProcessPoolExecutor(max_workers=os.cpu_count() or 1, mp_context=get_context("spawn")) as ex:
                     for f, j in [(ex.submit(animate.render, *j), j) for j in jobs]:
                         f.result()
                         print(j[3])

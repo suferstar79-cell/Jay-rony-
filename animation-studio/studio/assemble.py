@@ -77,7 +77,7 @@ def build(work, name, only=None):
         cmd += ["-i", out / "clips" / f"scene_{s['id']}.mp4"]
         # 비율 유지 + 단색 여백. 잘라내거나 흐린 확대본을 겹치지 않는다
         graph.append(f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
-                     f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps={FPS},format=yuv420p,"
+                     f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=0x141a3c,setsar=1,fps={FPS},format=yuv420p,"
                      f"tpad=stop_mode=clone:stop_duration=0.2,trim=duration={s['duration']},setpts=PTS-STARTPTS,settb=AVTB[v{i}]")
     last = "v0"
     for i in range(1, len(scenes)):
