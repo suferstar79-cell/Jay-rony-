@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The lost element ship</title>
+<meta name="claude:search" content="A space escape room learning game for young children. The player explores a dark spaceship, repairs a robot, and solves reading, multiplication, division and periodic table puzzles to open the door. English story with Korean meanings, spoken lines and unlimited free hints. Illustrated teal cabin lit by red-orange neon.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Jua&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#082a30;--wall:#14505a;--panel:#0d3a42;--line:#2f7a84;--ink:#f4fbf6;--soft:#b5dcd8;--neon:#ff6a45;--mint:#8ff0cf;--sun:#ffd873}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--ink);font:18px/1.45 Fredoka,Jua,"Apple SD Gothic Neo",sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;border:0;border-radius:16px;padding:8px 18px;background:#1d626d;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}
+button:focus-visible,input:focus-visible,[role=button]:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.go{background:var(--neon);color:#2b0a02;font-weight:600}
+svg{display:block}
+header{display:flex;align-items:center;gap:12px;padding:8px 16px;min-height:60px}
+#pips{display:flex;gap:8px;flex:1;align-items:center}
+#pips i{height:12px;flex:0 1 64px;border-radius:9px;background:#1b5560}
+#pips i.on{background:var(--neon)}
+#pips i.now{background:var(--sun)}
+header button{padding:8px 14px;font-size:16px}
+main{flex:1;position:relative;min-height:0;overflow:hidden}
+#scene{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#scene [role=button]{cursor:pointer}
+#panel{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:12px 16px}
+.card{width:min(100%,780px);background:var(--panel);border:3px solid var(--line);border-radius:26px;padding:clamp(14px,2.4vw,26px);box-shadow:0 10px 0 #041c21}
+.card h2{font-size:clamp(21px,3vw,28px);line-height:1.15;margin:0 0 12px;font-weight:600}
+footer{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 20px;background:#0f424b;border-top:3px solid var(--line);min-height:172px}
+#face svg{width:96px;height:96px}
+#who{color:var(--sun);font-weight:600;font-size:16px}
+#say{font-size:clamp(19px,2.3vw,24px);line-height:1.4;min-height:1.4em}
+#ko{color:var(--soft);font-size:17px}
+.g{display:inline;min-height:0;padding:0 2px;background:none;border-radius:4px;border-bottom:3px dotted var(--mint);line-height:1.2}
+#mean{display:inline-block;background:var(--mint);color:#06342c;border-radius:10px;padding:2px 12px;margin-top:4px}
+#acts{display:grid;gap:8px;width:168px}
+#acts button{width:100%}
+#hint{background:var(--mint);color:#06342c;font-weight:600}
+#hint.call{animation:call 1.2s ease-in-out infinite}
+@keyframes call{50%{transform:scale(1.06)}}
+.row{display:flex;gap:8px}
+.row button{flex:1;padding:8px;font-size:16px}
+/* title and dialogs */
+#title{position:absolute;inset:0;z-index:5;background:var(--deep);overflow:auto;display:grid}
+#title>svg{position:absolute;inset:0;width:100%;height:100%}
+#intro{position:relative;align-self:end;padding:clamp(20px,5vw,56px);display:grid;gap:14px;justify-items:start;max-width:620px}
+h1{font-size:clamp(38px,6.4vw,64px);line-height:1;margin:0;font-weight:600}
+#intro p{margin:0;font-size:20px}
+input{background:#05242a;border:3px solid var(--line);border-radius:16px;padding:8px 16px;font-size:20px;min-height:54px;width:min(100%,300px);-webkit-user-select:text;user-select:text}
+.wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#title claude-share{position:absolute;top:12px;right:16px;z-index:2}
+/* puzzles */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:20px;align-items:center}
+.note{background:#f8efcf;color:#2d2717;border-radius:6px 22px 6px 6px;padding:16px 20px;font-size:19px;transform:rotate(-1deg)}
+.note .g{border-color:#a14b2c}
+.note p{margin:8px 0;border-radius:8px;padding:2px 6px}
+.note p.look{background:#ffd873}
+.slots,.wires{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.slots button{height:88px;padding:0;background:#05242a;border:3px dashed var(--line);font-size:24px}
+.wires{margin:14px 0}
+.wires button,.slots button.full{background:var(--c);color:#111;border:0;padding:4px;font-weight:600;font-size:16px}
+.wires button:disabled{opacity:.2}
+.seq{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-bottom:16px}
+.seq b{display:grid;place-items:center;height:clamp(60px,11vw,92px);border-radius:50% 50% 24px 24px;background:var(--sun);color:#3a2600;font-size:clamp(24px,4vw,38px);font-weight:600}
+.seq b.q{background:#05242a;color:var(--sun);border:3px dashed var(--sun)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:330px;width:100%;margin:auto}
+.pad output{grid-column:1/-1;background:#05242a;border-radius:14px;height:62px;display:grid;place-items:center;font-size:34px;font-weight:600}
+.pad button{font-size:24px;padding:4px}
+.cells{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:32px}
+.cells i{width:17px;height:30px;border-radius:5px;background:linear-gradient(var(--soft) 5px,var(--mint) 5px)}
+.lamps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.lamps div{min-height:96px;border-radius:16px;background:#05242a;padding:10px;text-align:center}
+.pt{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.pt button{padding:2px;border-radius:10px;min-height:58px;line-height:1.05;font-size:clamp(17px,2.6vw,23px);font-weight:600;color:#10282b}
+.pt small{display:block;font-size:13px;font-weight:500}
+.pt .m{background:#e7bd8b}.pt .n{background:#a9d8e8}.pt .q{background:#d9b6e6}
+.pt .sel{outline:4px solid #fff}
+.pt .glow{animation:call 1s infinite}
+#info{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:62px;margin-top:12px}
+#info span{flex:1 1 220px}
+.ne{width:190px;aspect-ratio:3/4;background:var(--neon);color:#2b0a02;border-radius:22px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;margin:auto;font-weight:600;font-size:20px}
+.ne b{font-size:84px;line-height:.9}
+#parent{position:absolute;inset:0;z-index:9;background:#041c21e8;display:grid;place-items:center;padding:16px;overflow:auto}
+td,th{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:16px}
+#tubes path,#dim,#dark{transition:opacity .8s}
+@media(max-width:640px){footer{grid-template-columns:56px minmax(0,1fr);gap:8px 12px;padding:10px 14px}#face svg{width:56px;height:56px}#acts{grid-column:1/-1;width:auto;grid-template-columns:1fr 1fr}#acts .row{grid-column:1/-1}.pt{gap:3px}.pt button{min-height:50px}}
+@media(max-height:720px) and (min-width:641px){.card{padding:12px 18px}.card h2{margin-bottom:8px}.note{padding:8px 16px;font-size:17px}.pt button{min-height:46px}#info{min-height:50px;margin-top:6px}footer{min-height:130px;padding:8px 20px}header{min-height:54px;padding:4px 16px}}
+@media(max-height:620px){footer{min-height:120px;padding:8px 16px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div id="pips" role="img" aria-label="Room progress"><i></i><i></i><i></i><i></i></div>
+  <button id="cards">Element cards</button>
+  <button id="sound" aria-pressed="true">Sound on</button>
+</header>
+<main>
+  <svg id="scene" aria-label="The sleeping room of a spaceship"></svg>
+  <div id="panel" hidden></div>
+</main>
+<footer>
+  <div id="face"></div>
+  <div aria-live="polite"><div id="who"></div><div id="say"></div><div id="ko" lang="ko" hidden></div><div id="mean" lang="ko" hidden></div></div>
+  <div id="acts">
+    <button id="next" class="go">Next</button>
+    <button id="hint">Think together</button>
+    <div class="row"><button id="again">Listen</button><button id="kor" lang="ko">한국어</button></div>
+  </div>
+</footer>
+<section id="title">
+  <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#06242b"/><stop offset="1" stop-color="#17616a"/></linearGradient><linearGradient id="hull" x2="0" y2="1"><stop stop-color="#f6f1dd"/><stop offset="1" stop-color="#9fc4bd"/></linearGradient></defs>
+    <path fill="url(#sky)" d="M0 0h1200v800H0z"/><g id="stars" fill="#dff8ee"></g>
+    <circle cx="1040" cy="720" r="330" fill="#c9482c"/><path d="M730 830a330 330 0 0 1 250-434c-80 130-60 300 50 434z" fill="#e8694a"/><ellipse cx="1060" cy="520" rx="60" ry="20" fill="#a93a22"/><ellipse cx="900" cy="640" rx="44" ry="16" fill="#b9422a"/>
+    <g transform="translate(110 -75) rotate(-14 760 270)"><path d="M470 300l-120 30 20-70-20-70 120 30z" fill="#ff6a45"/><path d="M560 190l-70-90h110l90 90zM560 330l-70 90h110l90-90z" fill="#3c8c95"/><path d="M460 260c0-70 130-100 290-100 150 0 260 50 310 100-50 50-160 100-310 100-160 0-290-30-290-100z" fill="url(#hull)"/><path d="M462 275c20 60 140 85 288 85 150 0 260-50 310-100-90 30-200 45-320 45-130 0-230-10-278-30z" fill="#5f9c9c"/><path d="M900 185c70 18 125 45 160 75-40 14-80 22-130 28-30-30-40-70-30-103z" fill="#0c3841"/><path d="M915 200c40 10 80 30 110 50l-60 8c-24-10-44-32-50-58z" fill="#3f9aa5"/><g fill="#0c3841"><circle cx="620" cy="245" r="30"/><circle cx="720" cy="245" r="30"/><circle cx="820" cy="245" r="30"/></g><circle cx="620" cy="245" r="20" fill="#ffd873"/></g>
+  </svg>
+  <claude-share></claude-share>
+  <form id="intro">
+    <h1>The lost element ship</h1>
+    <p>You wake up in space. The lights are out, and all the elements are gone!</p>
+    <div class="wrap"><label for="me" id="melab">What is your name, Captain?</label><input id="me" maxlength="16" autocomplete="off"></div>
+    <div class="wrap"><button class="go" id="start">Wake up</button><button type="button" id="restart" hidden>Start over</button><button type="button" id="pbtn" lang="ko">부모님 기록</button></div>
+  </form>
+</section>
+<section id="parent" hidden></section>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='element-ship-v1';
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const fresh=()=>({step:0,me:'',bot:'',found:[],done:false,days:[],stats:{},hard:true,t:0});
+let S=fresh(),playing=false,sound=true;
+
+/* ---------- saving: this browser at once, the private database when it is there ---------- */
+let doc=null,busy=false,dirty=false;
+async function push(){if(!doc)return;if(busy){dirty=true;return}busy=true;
+  try{await doc.set(JSON.parse(JSON.stringify(S)))}catch{}
+  busy=false;if(dirty){dirty=false;push()}}
+function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}push()}
+async function connect(){
+  const c=window.claude;if(!c?.use)return;
+  const [db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
+  try{const d=db.doc('data/users/'+await user.id()+'/room1'),s=await d.get(),r=s.exists?s.data():null;
+    if(!r&&s.metadata?.fromCache)return;
+    if(r){if(!playing&&r.t>S.t){S={...fresh(),...JSON.parse(JSON.stringify(r))};showTitle()}
+      else{S.done=S.done||r.done;S.days=[...new Set([...r.days||[],...S.days])]}}
+    doc=d;if(playing)push();
+  }catch{}
+}
+
+/* ---------- sound ---------- */
+let tts=null,ac=null;
+window.claude?.use?.('tts').then(t=>tts=t,()=>{});
+function tone(...f){if(!sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+  f.forEach((h,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.11;o.type='triangle';o.frequency.value=h;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.24)})}catch{}}
+const ok=()=>tone(523,659,784,1047),tap=()=>tone(440),soft=()=>tone(330,294);
+function hush(){try{tts?.stop()}catch{}try{speechSynthesis.cancel()}catch{}}
+function speak(x){hush();if(!sound)return;
+  const text=x.replace(/\[(.+?)\|.+?\]/g,'$1').replaceAll('{me}','Captain').replaceAll('{bot}','Robot');
+  const local=()=>{try{const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}catch{}};
+  if(tts)tts.speak(text,{language:'en',voice:'airy',rate:.9}).catch(e=>{if(e?.code==='not_granted'){tts=null;local()}});else local()}
+
+/* ---------- pictures ---------- */
+const robot=m=>`<g stroke-linejoin="round"><path class="ant" d="M50 20V6" stroke="#f4efdc" stroke-width="5" ${m=='off'?'opacity="0"':''}/><circle cx="50" cy="6" r="6" fill="#ff6a45" ${m=='off'?'opacity="0"':''}/><rect x="2" y="38" width="96" height="24" rx="10" fill="#4f9097"/><rect x="10" y="18" width="80" height="66" rx="22" fill="#f4efdc"/><path d="M12 62c20 12 56 12 78-14v14a22 22 0 0 1-22 22H32a22 22 0 0 1-20-22z" fill="#c3d6c9"/><rect x="20" y="30" width="60" height="38" rx="14" fill="#0b3139"/>${m=='off'?'<path d="M30 50h12M58 50h12" stroke="#4f9097" stroke-width="5" stroke-linecap="round"/>':m=='joy'?'<path d="M30 50q6-10 12 0M58 50q6-10 12 0M42 57q8 8 16 0" stroke="#8ff0cf" stroke-width="5" fill="none" stroke-linecap="round"/>':'<circle cx="37" cy="47" r="6" fill="#8ff0cf"/><circle cx="63" cy="47" r="6" fill="#8ff0cf"/><path d="M43 58q7 5 14 0" stroke="#8ff0cf" stroke-width="4" fill="none" stroke-linecap="round"/>'}</g>`;
+const shipFace='<g><circle cx="50" cy="50" r="44" fill="#1d626d"/><circle cx="50" cy="50" r="32" fill="#0b3139"/><path d="M26 50h10l6-14 12 28 7-14h13" stroke="#ffd873" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>';
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const stars=(n,x,y,w,h)=>Array.from({length:n},()=>`<circle cx="${x+rnd()*w|0}" cy="${y+rnd()*h|0}" r="${(1+rnd()*2.4).toFixed(1)}"/>`).join('');
+$('stars').innerHTML=stars(90,0,0,1200,800);
+const spot={light:[262,548],battery:[708,158],antenna:[170,452]};
+$('scene').innerHTML=`<defs>
+<linearGradient id="wg" x2="0" y2="1"><stop stop-color="#1b5d67"/><stop offset="1" stop-color="#12454e"/></linearGradient>
+<linearGradient id="dg" x2="1" y2="0"><stop stop-color="#e4e7d6"/><stop offset="1" stop-color="#a6c0b8"/></linearGradient>
+<radialGradient id="bg1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="200"><stop stop-color="#031317" stop-opacity="0"/><stop offset=".6" stop-color="#031317" stop-opacity=".12"/><stop offset="1" stop-color="#031317" stop-opacity=".965"/></radialGradient>
+<clipPath id="wc"><rect x="76" y="112" width="270" height="168" rx="84"/></clipPath></defs>
+<path fill="url(#wg)" d="M-1200-1200h3400v1700h-3400z"/>
+<g stroke="#0f3f48" stroke-width="6">${[-800,-400,0,380,725,1000,1400].map(x=>`<path d="M${x}-1200v1690"/>`).join('')}</g>
+<path fill="#0c343c" d="M-1200 490h3400v1500h-3400z"/><path fill="#154a53" d="M-1200 490h3400v14h-3400z"/>
+<g stroke="#0a2c33" stroke-width="5">${[-500,-200,100,400,700,1000,1300].map(x=>`<path d="M${x} 504L${x*2-500} 1500"/>`).join('')}</g>
+<path d="M-1200 20h3400v34h-3400z" fill="#0d3a42"/><path d="M-1200 22h3400v8h-3400z" fill="#2f7a84"/>
+<rect x="60" y="96" width="302" height="200" rx="100" fill="#d8ddc9"/><path d="M60 196a100 100 0 0 0 100 100h102a100 100 0 0 0 100-100c-30 60-250 70-302 0z" fill="#8fb0aa"/>
+<g clip-path="url(#wc)"><path fill="#04181d" d="M76 112h270v168H76z"/><g fill="#e9fff6">${stars(34,80,114,262,162)}</g><circle cx="300" cy="270" r="74" fill="#c9482c"/><path d="M232 300a74 74 0 0 1 56-103c-16 40-10 70 10 103z" fill="#e8694a"/></g>
+<path d="M36 540V420q0-46 46-46h210q46 0 46 46v120z" fill="#d8ddc9"/><path d="M36 540v-40h302v40z" fill="#8fb0aa"/><path d="M58 470v-38q0-36 36-36h186q36 0 36 36v38z" fill="#0b3139"/><path d="M62 470q40-34 110-20t140-12v32z" fill="#e0784f"/><rect x="74" y="424" width="70" height="36" rx="16" fill="#f4efdc"/>
+<path d="M640 176h132v12H640z" fill="#8fb0aa"/><path d="M654 176v-34h26v34z" fill="#e0784f"/><circle cx="752" cy="160" r="16" fill="#3c8c95"/>
+<rect x="420" y="226" width="206" height="160" rx="22" fill="#d8ddc9"/><path d="M420 360h206v4q0 22-22 22H442q-22 0-22-22z" fill="#8fb0aa"/><rect x="438" y="244" width="170" height="72" rx="10" fill="#0b3139"/><path id="wave" d="M450 282h40l12-22 18 42 14-20h62" stroke="#2f7a84" stroke-width="5" fill="none"/>
+<g id="bulbs" fill="#2f5b60">${[0,1,2,3,4].map(i=>`<circle cx="${456+i*34}" cy="342" r="11"/>`).join('')}</g>
+<rect x="786" y="146" width="190" height="352" rx="30" fill="#8fb0aa"/><path id="beyond" d="M804 498V190q0-26 26-26h102q26 0 26 26v308z" fill="#ffd873"/>
+<g id="door" style="transition:transform 1.6s"><path d="M804 498V190q0-26 26-26h102q26 0 26 26v308z" fill="url(#dg)"/><path d="M881 164v334" stroke="#7d9d97" stroke-width="5"/><circle cx="881" cy="250" r="34" fill="#0b3139"/><path d="M866 250v-10a15 15 0 0 1 30 0v10m-36 0h42v24h-42z" fill="none" stroke="#ff6a45" stroke-width="5"/><path d="M804 420h154v22H804z" fill="#e0784f"/></g>
+<g id="bot" transform="translate(520 428) scale(1.15)"></g>
+<g id="tubes" fill="none" stroke-linecap="round"><path class="halo" d="M90 76h250M420 76h210M710 76h220" stroke="#ff6a45" stroke-width="40" opacity="0"/><path class="tube" d="M90 76h250M420 76h210M710 76h220" stroke="#74979a" stroke-width="15"/></g>
+<path id="warm" d="M-1200 84h3400v2000h-3400z" fill="#ff6a45" opacity="0"/>
+<g id="items">
+<g id="i-battery" role="button" tabindex="0" aria-label="battery"><circle cx="708" cy="158" r="42" fill="transparent"/><rect x="694" y="136" width="28" height="40" rx="6" fill="#8ff0cf"/><path d="M701 130h14v7h-14z" fill="#f4efdc"/><path d="M710 142l-9 15h7l-3 12 10-16h-7z" fill="#0b3139"/></g>
+<g id="i-antenna" role="button" tabindex="0" aria-label="antenna"><circle cx="170" cy="452" r="42" fill="transparent"/><path d="M148 462l38-20" stroke="#f4efdc" stroke-width="7" stroke-linecap="round"/><circle cx="190" cy="440" r="9" fill="#ffd873"/></g>
+<g id="i-body" role="button" tabindex="0" aria-label="robot"><rect x="510" y="425" width="135" height="110" fill="transparent"/></g></g>
+<path id="dim" d="M-1200-1200h3400v3200h-3400z" fill="#031a1f" opacity="0" pointer-events="none"/>
+<g id="v-light"><path d="M226 540h44l16-10v36l-16-10h-44z" fill="#e0784f"/><path d="M286 530h8v36h-8z" fill="#ffd873"/></g>
+<g id="dark" pointer-events="none"><path d="M-3000-3000h6000v6000h-6000z" fill="url(#bg1)"/></g>
+<g id="i-light" role="button" tabindex="0" aria-label="flashlight"><circle cx="262" cy="548" r="46" fill="transparent"/><circle id="blink" cx="240" cy="548" r="5" fill="#8ff0cf"><animate attributeName="r" values="4;9;4" dur="1.6s" repeatCount="indefinite"/></circle></g>
+<circle id="ring" r="58" fill="none" stroke="#ffd873" stroke-width="7" stroke-dasharray="18 12" opacity="0" pointer-events="none"/>`;
+
+/* ---------- scene ---------- */
+const scene=$('scene');
+const ro=new ResizeObserver(()=>{const r=scene.clientHeight/scene.clientWidth||.6;
+  if(r>.6){const h=1000*r;scene.setAttribute('viewBox',`0 ${-(h-600)*.45} 1000 ${h}`)}else{const w=600/r;scene.setAttribute('viewBox',`${-(w-1000)/2} 0 ${w} 600`)}});ro.observe(scene);
+function beam(x,y){$('dark').setAttribute('transform',`translate(${x} ${y})`)}
+function aim(e){const m=scene.getScreenCTM();if(!m)return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());beam(p.x,p.y)}
+scene.addEventListener('pointerdown',aim);scene.addEventListener('pointermove',aim);
+function ring(x,y){const r=$('ring');r.setAttribute('opacity',x==null?0:1);if(x!=null){r.setAttribute('cx',x);r.setAttribute('cy',y)}}
+function paint(mood){
+  const s=S.step,dark=s<2;
+  $('dark').style.opacity=dark?1:0;$('bg1').setAttribute('r',s==0?120:235);
+  $('dim').style.opacity=s<2||s>7?0:[,,.6,.55,.45,.36,.28,.4][s];
+  $('i-light').style.display=$('v-light').style.display=s==0?'':'none';
+  $('items').style.display=s==1?'':'none';
+  for(const k of['battery','antenna','body'])$('i-'+k).style.display=S.found.includes(k)?'none':'';
+  $('bot').innerHTML=robot(s<2?'off':mood||'on');
+  [...$('bulbs').children].forEach((b,i)=>b.setAttribute('fill',(s>6?5:s>5?4:s>4?3:s>3?2:0)>i?'#ffd873':'#2f5b60'));
+  $('wave').setAttribute('stroke',s>3?'#8ff0cf':'#2f7a84');
+  const lit=s>7;document.querySelector('.halo').style.opacity=lit?.6:0;document.querySelector('.tube').setAttribute('stroke',lit?'#ffb08f':'#74979a');$('warm').setAttribute('opacity',lit?.2:0);
+  $('door').style.transform=s>8?'translateX(168px) scaleX(.1)':'';$('door').style.transformOrigin='800px 300px';
+  const now=s<3?0:s<4?1:s<7?2:3;[...$('pips').children].forEach((p,i)=>p.className=s>8||i<now?'on':i==now?'now':'');
+}
+
+/* ---------- talking ---------- */
+let line=null,queue=[],after=null,task=null,tier=0,idle=0,wrong=0;
+const fill=x=>x.replaceAll('{me}',S.me||'Captain').replaceAll('{bot}',S.bot||'Robot');
+function rich(box,x){box.textContent='';let i=0;
+  for(const m of x.matchAll(/\[(.+?)\|(.+?)\]/g)){box.append(fill(x.slice(i,m.index)));const b=el('button',{type:'button',className:'g',textContent:m[1]});
+    b.onclick=()=>{$('mean').textContent=m[1]+' = '+m[2];$('mean').hidden=false};box.append(b);i=m.index+m[0].length}
+  box.append(fill(x.slice(i)))}
+function show(l,mood){line=l;const bot=l.ship?0:S.step>1;
+  $('who').textContent=bot?(S.bot||'Robot'):'Ship computer';
+  $('face').innerHTML=`<svg viewBox="-2 -4 104 104">${bot?robot(mood||l.mood||'on'):shipFace}</svg>`;
+  rich($('say'),l.en);$('ko').textContent=fill(l.ko);$('ko').hidden=true;$('mean').hidden=true;speak(l.en);
+  $('next').hidden=!queue.length&&!after;$('hint').hidden=!task||!!queue.length||!!after}
+function talk(lines,then){queue=lines.slice(1);after=then||null;show(lines[0])}
+$('next').onclick=()=>{tap();if(queue.length)show(queue.shift());else if(after){const f=after;after=null;f()}};
+$('again').onclick=()=>line&&speak(line.en);
+$('kor').onclick=()=>$('ko').hidden=!$('ko').hidden;
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',sound);if(!sound)hush()};
+/* hints: always free, never counted down */
+const st=()=>S.stats[task.id]=S.stats[task.id]||{tries:0,hints:0};
+function puzzle(t){task=t;tier=0;wrong=0;idle=0;$('hint').classList.remove('call');$('hint').textContent='Think together'}
+$('hint').onclick=()=>{if(!task)return;idle=0;$('hint').classList.remove('call');const h=task.hints[Math.min(tier,2)];
+  if(tier<3){st().hints++;save()}tier=Math.min(tier+1,3);$('hint').textContent=tier<3?'One more clue':'Show me again';show(h);h.do?.()};
+function miss(l){soft();wrong++;st().tries++;save();show(l);if(wrong>=2)$('hint').classList.add('call')}
+setInterval(()=>{if(!playing||!task||queue.length||after||document.hidden)return;if(++idle==50){$('hint').classList.add('call');
+  if(tier==0)show({en:'Hmm, this is a tricky one. Shall we think together? Tap the green button!',ko:'음, 이건 좀 까다롭네. 같이 생각해 볼까? 초록 버튼을 눌러 봐!'})}},1000);
+addEventListener('pointerdown',()=>idle=0,true);
+function win(next,lines){ok();task=null;S.step=next;save();closePanel();paint('joy');lines[0].mood='joy';talk(lines,()=>enter())}
+
+/* ---------- panels ---------- */
+function open(...k){const c=el('div',{className:'card'},...k);$('panel').replaceChildren(c);$('panel').hidden=false;return c}
+function closePanel(){$('panel').hidden=true;$('panel').textContent='';keys=null}
+let keys=null;
+addEventListener('keydown',e=>{if(keys&&!/INPUT/.test(document.activeElement.tagName)){if(/^\d$/.test(e.key))keys(e.key);else if(e.key=='Backspace')keys('del')}});
+function pad(check){let v='';const out=el('output',{textContent:'?'}),p=el('div',{className:'pad'},out);
+  keys=k=>{tap();v=k=='del'?v.slice(0,-1):(v+k).slice(0,3);out.textContent=v||'?'};
+  for(const k of['1','2','3','4','5','6','7','8','9','del','0','ok']){const b=el('button',{type:'button',textContent:k=='del'?'Clear':k=='ok'?'OK':k,className:k=='ok'?'go':''});if(k.length>1)b.style.fontSize='18px';
+    b.onclick=k=='ok'?()=>{if(!v)return;const n=+v;v='';out.textContent='?';check(n)}:()=>keys(k);p.append(b)}
+  return p}
+const h2=t=>el('h2',{textContent:t});
+
+/* ---------- puzzles ---------- */
+const W={red:'#ff7a66',blue:'#7cb8ff',yellow:'#ffe066',green:'#7ddc84'};
+function wires(){
+  let slots=[,,,,].fill(null);const order=['green','red','yellow','blue'];
+  const rules=['The red wire must [never|절대 ~하지 않다] go first.','The yellow wire goes [right after|바로 다음에] the blue wire.','The green wire is [always|항상] last.'];
+  const note=el('div',{className:'note'},el('strong',{textContent:'How to wake the power'}),...rules.map(r=>{const p=el('p');rich(p,r);return p}));
+  const sl=el('div',{className:'slots'}),wi=el('div',{className:'wires'}),btn=el('button',{className:'go',textContent:'Turn on the power',type:'button'});
+  const draw=()=>{sl.replaceChildren(...slots.map((c,i)=>{const b=el('button',{type:'button',textContent:c||i+1,className:c?'full':'',ariaLabel:c?`Socket ${i+1}: ${c}. Take out`:`Socket ${i+1}, empty`});if(c)b.style.setProperty('--c',W[c]);b.onclick=()=>{if(c){tap();slots[i]=null;draw()}};return b}));
+    wi.replaceChildren(...order.map(c=>{const b=el('button',{type:'button',textContent:c,disabled:slots.includes(c)});b.style.setProperty('--c',W[c]);b.onclick=()=>{tap();const i=slots.indexOf(null);if(i>=0)slots[i]=c;draw()};return b}));
+    btn.disabled=slots.includes(null);btn.style.opacity=btn.disabled?.4:1};
+  const look=i=>[...note.querySelectorAll('p')].forEach((p,j)=>p.classList.toggle('look',j==i));
+  btn.onclick=()=>{const p=c=>slots.indexOf(c),bad=p('red')==0?0:p('yellow')!=p('blue')+1?1:p('green')!=3?2:-1;look(bad);
+    if(bad<0)win(4,[{en:'The power is waking up! You read every rule like a real captain.',ko:'전기가 깨어나고 있어! 진짜 선장처럼 규칙을 꼼꼼히 읽었구나.'}]);
+    else miss({en:`So close! Read the yellow line on the note again, and try a new order.`,ko:'아깝다! 쪽지에서 노란색으로 칠해진 줄을 다시 읽고, 순서를 바꿔 봐.'})};
+  open(h2('Connect four wires in the right order'),el('div',{className:'two'},note,el('div',{},sl,wi,btn)));draw();
+  puzzle({id:'wires',hints:[
+    {en:'Which rule is the easiest? Look for a wire that has only one possible place.',ko:'가장 쉬운 규칙은 뭘까? 들어갈 자리가 딱 하나뿐인 전선을 찾아봐.',do:()=>look(2)},
+    {en:'Green is last. Blue and yellow are like best friends. They stay side by side, and blue goes first.',ko:'초록은 맨 끝이야. 파랑과 노랑은 단짝 친구처럼 붙어 있고, 파랑이 먼저야.',do:()=>look(1)},
+    {en:'Let us do it together. I put green in number 4. Red cannot be first, so start with blue, then yellow!',ko:'같이 해 보자. 내가 초록을 4번에 넣었어. 빨강은 첫 번째가 될 수 없으니까, 파랑부터, 그다음 노랑!',do:()=>{slots=[null,null,null,'green'];look(0);draw()}}]});
+  talk([{en:'I found an old note. Tap the wires to put them in the right order.',ko:'오래된 쪽지를 찾았어. 전선을 눌러서 올바른 순서로 꽂아 줘.'}]);
+}
+function pattern(id,a,k,gap,next,lines){
+  const ans=a*(gap+1),seq=el('div',{className:'seq'},...[0,1,2,3,4].map(i=>el('b',{textContent:i==gap?'?':a*(i+1),className:i==gap?'q':''})));
+  open(h2('What number is missing?'),el('div',{className:'two'},seq,pad(n=>{
+    if(n==ans)win(next,lines);
+    else miss(n<ans?{en:`${n} is a little too small. How big is each jump?`,ko:`${n}은(는) 조금 작아. 한 번에 얼마씩 커지는지 볼까?`}:{en:`${n} is a little too big. How big is each jump?`,ko:`${n}은(는) 조금 커. 한 번에 얼마씩 커지는지 볼까?`})})));
+  puzzle({id,hints:[
+    {en:`Look at ${a} and ${a*2}. How much bigger does the number get?`,ko:`${a}와(과) ${a*2}을(를) 봐. 숫자가 얼마나 커졌을까?`},
+    {en:`It grows by ${a} every time. It is the ${a} times table!`,ko:`매번 ${a}씩 커지고 있어. 구구단 ${a}단이야!`},
+    {en:`Let us jump together from ${ans-a}. ${Array.from({length:a},(_,i)=>ans-a+i+1).join(', ')}! Now type ${ans}.`,ko:`${ans-a}에서 ${a}칸 같이 뛰어 보자. ${ans}까지 왔어! ${ans}을(를) 눌러 봐.`}]});
+  talk([k]);
+}
+function cells(){
+  const box=el('div',{className:'cells'},...Array.from({length:18},()=>el('i'))),l=el('div',{className:'lamps'},...[1,2,3].map(i=>el('div',{},'Lamp '+i,el('div',{className:'cells'}))));
+  const deal=n=>{[...l.children].forEach(d=>d.lastChild.replaceChildren(...Array.from({length:n},()=>el('i'))));box.replaceChildren(...Array.from({length:18-3*n},()=>el('i')))};
+  open(h2('Share 18 power cells between 3 lamps'),el('div',{className:'two'},el('div',{},box,l),pad(n=>{
+    if(n==6){deal(6);win(7,[{en:'Yes! 3 lamps with 6 cells each. 3 times 6 is 18, so nothing is left over.',ko:'맞아! 전등 3개에 6개씩. 3 곱하기 6은 18이라서 하나도 남지 않아.'}])}
+    else{if(n<6)deal(n);miss(n<6?{en:`I gave ${n} to each lamp, but ${18-3*n} cells are left. Can we share more?`,ko:`전등마다 ${n}개씩 줬더니 ${18-3*n}개가 남았어. 더 나눠 줄 수 있을까?`}:{en:`${n} for each lamp needs ${n*3} cells. We only have 18.`,ko:`${n}개씩 주려면 ${n*3}개가 필요해. 우리는 18개뿐이야.`})}})));
+  puzzle({id:'cells',hints:[
+    {en:'Every lamp must get the same number of cells. Try a small number first and see what is left.',ko:'모든 전등이 똑같이 받아야 해. 먼저 작은 수로 해 보고 몇 개가 남는지 봐.',do:()=>deal(2)},
+    {en:'Think of the 3 times table. 3 times what number makes 18?',ko:'3단을 떠올려 봐. 3 곱하기 얼마가 18일까?',do:()=>deal(4)},
+    {en:'3 times 4 is 12. 3 times 5 is 15. 3 times 6 is 18! Now type 6.',ko:'3 곱하기 4는 12, 3 곱하기 5는 15, 3 곱하기 6은 18! 이제 6을 눌러 봐.',do:()=>deal(6)}]});
+  talk([{en:'Three lamps need power. Share the cells [equally|똑같이]. How many for each lamp?',ko:'전등 3개에 전기가 필요해. 전지를 똑같이 나눠 줘. 하나에 몇 개씩일까?'}]);
+}
+const E=`H|Hydrogen|수소|n|The lightest gas of all.
+He|Helium|헬륨|q|A light, quiet gas. It makes balloons float.
+Li|Lithium|리튬|m|A soft metal. We use it in batteries.
+Be|Beryllium|베릴륨|m|A light, strong metal used in space telescopes.
+B|Boron|붕소|n|It helps make glass that can get very hot.
+C|Carbon|탄소|n|It is in diamonds, pencils and every living thing.
+N|Nitrogen|질소|n|Most of the air on Earth is this gas.
+O|Oxygen|산소|n|We breathe this gas to live.
+F|Fluorine|플루오린|n|A gas that loves to join other elements.
+Ne|Neon|네온|q|A quiet gas. Electricity makes it glow red-orange.
+Na|Sodium|나트륨|m|A soft, shiny metal. It is a part of salt.
+Mg|Magnesium|마그네슘|m|A metal that burns with a bright white light.
+Al|Aluminum|알루미늄|m|A light metal used for cans and airplanes.
+Si|Silicon|규소|n|Computer chips are made with it.
+P|Phosphorus|인|n|It helps make your bones strong.
+S|Sulfur|황|n|A yellow element found near volcanoes.
+Cl|Chlorine|염소|n|A yellow-green gas. It loves to join other elements.
+Ar|Argon|아르곤|q|A quiet gas used inside some light bulbs.`.split('\n').map((r,i)=>{const[s,en,ko,k,f]=r.split('|');return{s,en,ko,k,f,n:i+1}});
+function table(pick){const t=el('div',{className:'pt'});E.forEach(e=>{const b=el('button',{type:'button',className:e.k,ariaLabel:`${e.en}, number ${e.n}`},el('small',{textContent:e.n}),e.s);
+  b.id='e'+e.s;b.style.gridColumn=e.n==1?1:e.n==2?8:(e.n-3)%8+1;b.style.gridRow=e.n<3?1:e.n<11?2:3;
+  b.onclick=()=>{tap();t.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');pick(e)};t.append(b)});return t}
+function neon(){
+  const clue=el('div',{className:'note'}),info=el('div',{id:'info'},el('span',{textContent:'Tap an element to read about it.'}));clue.style.marginBottom='14px';
+  rich(clue,'I am a quiet gas in the last [column|세로줄]. I almost never join other elements. My [symbol|기호] starts with N. [Electricity|전기] makes me glow red-orange. Who am I?');
+  const t=table(e=>{const s=el('span'),b=el('button',{type:'button',className:'go',textContent:'Use '+e.en});s.append(el('strong',{textContent:`${e.en} (${e.ko}) `}),e.f);
+    b.onclick=()=>{if(e.s=='Ne')win(8,[{en:'Red-orange light! Neon fills the lamps, and the whole room glows.',ko:'주황빛이야! 네온이 전등을 채우니까 방 전체가 빛나.'},{en:'You won the neon card. Keep it, we need it for the door.',ko:'네온 카드를 얻었어. 잘 갖고 있어, 문을 열 때 필요해.'}]);
+      else miss(e.k!='q'?{en:`${e.en} is not in the last column. Look down the right side of the table.`,ko:`${e.ko}은(는) 마지막 세로줄에 없어. 표의 오른쪽 끝을 살펴봐.`}:{en:`${e.en} is a quiet gas too! But its symbol does not start with N.`,ko:`${e.ko}도 조용한 기체야! 그런데 기호가 N으로 시작하지 않아.`})};
+    info.replaceChildren(s,b)});
+  open(h2('Find the gas for the lamps'),clue,t,info);
+  const glow=(...a)=>{t.querySelectorAll('.glow').forEach(x=>x.classList.remove('glow'));a.forEach(s=>$('e'+s).classList.add('glow'))};
+  puzzle({id:'neon',hints:[
+    {en:'The last column is on the right side. Only three elements on our table live there. See them move?',ko:'마지막 세로줄은 오른쪽 끝이야. 이 표에서는 거기에 원소가 세 개뿐이야. 움직이는 게 보이지?',do:()=>glow('He','Ne','Ar')},
+    {en:'Helium, neon and argon are all quiet gases. Which symbol starts with N?',ko:'헬륨, 네온, 아르곤은 모두 조용한 기체야. N으로 시작하는 기호는 뭘까?',do:()=>glow('He','Ne','Ar')},
+    {en:'N, e. That is neon! Tap Ne, then tap Use Neon.',ko:'N, e. 바로 네온이야! Ne를 누르고 Use Neon을 눌러 봐.',do:()=>glow('Ne')}]});
+  talk([{en:'We have power, but the lamps are empty! They need a special gas. Read the [riddle|수수께끼].',ko:'전기는 들어왔는데 전등이 비어 있어! 특별한 기체가 필요해. 수수께끼를 읽어 봐.'}]);
+}
+const neCard=()=>el('div',{className:'ne'},el('span',{textContent:'10'}),el('b',{textContent:'Ne'}),el('span',{textContent:'Neon 네온'}));
+function door(){
+  open(h2("Type neon's atomic number"),el('div',{className:'two'},neCard(),pad(n=>{
+    if(n==10)win(9,[{en:'Click! The door is open. You did it, {me}!',ko:'철컥! 문이 열렸어. 해냈어, {me}!'},{en:'Every neon atom has 10 [protons|양성자] inside. That is why neon is number 10.',ko:'모든 네온 원자 속에는 양성자가 10개 있어. 그래서 네온은 10번이야.'}]);
+    else miss({en:'Not that number. Look closely at your neon card.',ko:'그 숫자는 아니야. 네온 카드를 자세히 봐.'})})));
+  puzzle({id:'door',hints:[
+    {en:'Each element has its own number, like a seat number. It is on your card.',ko:'원소마다 좌석 번호처럼 자기 번호가 있어. 카드에 적혀 있어.'},
+    {en:'Look at the top corner of the orange card. That is the atomic number.',ko:'주황색 카드의 위쪽 모서리를 봐. 그게 원자번호야.'},
+    {en:'Neon is number 10. Press 1, then 0, then OK!',ko:'네온은 10번이야. 1, 0을 차례로 누르고 OK를 눌러!'}]});
+  talk([{en:'The door wants a secret code: the [atomic number|원자번호] of neon.',ko:'문이 비밀 암호를 묻고 있어. 바로 네온의 원자번호야.'}]);
+}
+function naming(){
+  const i=el('input',{id:'botname',maxLength:12,autocomplete:'off',value:S.bot});i.setAttribute('aria-label','Robot name');
+  const f=el('form',{},h2('Give your robot a name'),el('div',{className:'wrap'},...['Bolt','Pixel','Comet','Gizmo'].map(n=>{const b=el('button',{type:'button',textContent:n});b.onclick=()=>{tap();i.value=n};return b})),el('div',{className:'wrap'},i,el('button',{className:'go',textContent:'That is the name!'})));
+  f.lastChild.style.marginTop='14px';
+  f.onsubmit=e=>{e.preventDefault();S.bot=i.value.trim()||'Bolt';win(3,[{en:'{bot}! I love it. Thank you for fixing me, {me}.',ko:'{bot}! 마음에 들어. 고쳐 줘서 고마워, {me}.'},{en:'Someone took the elements from our ship. Without them, [nothing|아무것도] works. Let us get them back!',ko:'누군가 우리 우주선의 원소를 가져갔어. 원소가 없으면 아무것도 움직이지 않아. 같이 되찾자!'}])};
+  open(f);task=null;talk([{en:'Beep... boop... Hello! I forgot my name. Can you give me a new one?',ko:'삐... 뽀... 안녕! 내 이름을 잊어버렸어. 새 이름을 지어 줄래?'}]);
+}
+function finish(){
+  if(!S.done){S.done=true;save()}task=null;
+  const b=el('button',{className:'go',textContent:'Finish for today',type:'button'});b.onclick=()=>{hush();showTitle()};
+  open(h2('Room 1 complete'),el('div',{className:'two'},neCard(),el('div',{},el('p',{textContent:'Your first element card. 17 more are waiting in the first three rows!'}),el('p',{textContent:`Days explored: ${S.days.length}`}),el('p',{textContent:'Next room: The air room. Can you find the gas we breathe?'}),b)));
+  talk([{en:'Listen... the air machine has stopped. Somebody took the oxygen too! We have enough air for now. Rest well, {me}. I will see you in the next room.',ko:'들어 봐... 공기 기계가 멈췄어. 누가 산소도 가져갔나 봐! 지금은 공기가 충분해. 푹 쉬어, {me}. 다음 방에서 만나.'}]);
+}
+
+/* ---------- the dark room ---------- */
+function press(id,f){const e=$(id);e.addEventListener('click',f);e.addEventListener('keydown',k=>{if(k.key=='Enter'||k.key==' '){k.preventDefault();f()}})}
+for(const[k,p]of Object.entries({...spot,body:[578,478]}))$('i-'+k).addEventListener('focus',()=>beam(...p));
+press('i-light',()=>{if(S.step)return;ring();ok();S.step=1;save();paint();enter()});
+const left=()=>['body','battery','antenna'].filter(k=>!S.found.includes(k));
+for(const k of['battery','antenna','body'])press('i-'+k,()=>{if(S.step!=1||S.found.includes(k))return;ring();S.found.push(k);idle=0;
+  if(!left().length){task=null;S.step=2;ok();save();paint();enter();return}
+  tone(523,784);save();paint();queue=[];after=null;
+  show({body:{en:'You found a broken robot! It needs a battery and an antenna.',ko:'고장 난 로봇을 찾았어! 전지와 안테나가 필요해.'},battery:{en:'You found the battery. Full of energy!',ko:'전지를 찾았어. 힘이 가득해!'},antenna:{en:'You found the antenna. It helps a robot hear.',ko:'안테나를 찾았어. 로봇이 소리를 듣게 해 줘.'}}[k])});
+function enter(){paint();closePanel();ring();queue=[];after=null;
+  const s=S.step;
+  if(s==0){beam(600,300);puzzle({id:'light',hints:[
+      {en:'Something small is blinking near the floor.',ko:'바닥 근처에서 작은 것이 깜빡이고 있어.'},{en:'Look at the floor next to your bed, on the left side.',ko:'왼쪽, 네 침대 옆 바닥을 봐.'},{en:'There it is! Tap the thing inside the yellow ring.',ko:'저기 있다! 노란 동그라미 안을 눌러 봐.',do:()=>ring(...spot.light)}]});
+    talk([{en:'Good morning, {me}. I am the ship computer. The lights are out, but you are safe.',ko:'좋은 아침, {me}. 나는 우주선 컴퓨터야. 불이 꺼졌지만 너는 안전해.'},{en:'There is a [flashlight|손전등] somewhere. Move your finger to look around, then tap it!',ko:'어딘가에 손전등이 있어. 손가락을 움직여 둘러보고, 찾으면 눌러!'}])}
+  else if(s==1){beam(...spot.light);
+    const at=()=>({...spot,body:[578,478]})[left()[0]];
+    puzzle({id:'search',hints:[
+      {en:'Look in three places: on the floor, on a shelf and in your bed.',ko:'세 곳을 살펴봐. 바닥, 선반, 그리고 네 침대야.'},
+      {get en(){return{body:'The robot is on the floor, in the middle of the room.',battery:'The battery is high up on a shelf, near the door.',antenna:'The antenna is on your orange blanket.'}[left()[0]]},get ko(){return{body:'로봇은 방 한가운데 바닥에 있어.',battery:'전지는 문 근처 높은 선반 위에 있어.',antenna:'안테나는 네 주황색 이불 위에 있어.'}[left()[0]]}},
+      {en:'Follow the yellow ring, and tap inside it!',ko:'노란 동그라미를 따라가서 그 안을 눌러 봐!',do:()=>{beam(...at());ring(...at())}}]});
+    talk([{en:'Great, now we can see! Find three things: a robot, a battery and an [antenna|안테나].',ko:'좋아, 이제 보인다! 세 가지를 찾아봐. 로봇, 전지, 안테나야.'}])}
+  else if(s==2)naming();
+  else if(s==3)wires();
+  else if(s==4)pattern('pattern1',3,{en:'The panel shows five lights. One number is [missing|빠진]. Can you find the pattern?',ko:'조종판에 불빛이 다섯 개 있어. 숫자 하나가 빠졌어. 규칙을 찾을 수 있을까?'},3,5,[{en:'Twelve! The first lights are on.',ko:'12! 첫 번째 불이 켜졌어.'}]);
+  else if(s==5){const a=(S.stats.pattern1?.tries||0)<2?6:5;pattern('pattern2',a,{en:'One more! This time the jumps are bigger.',ko:'하나 더! 이번에는 더 크게 뛰어.'},a==6?3:2,6,[{en:'Perfect! You know your times tables. The panel is almost full.',ko:'완벽해! 구구단을 잘 아는구나. 조종판이 거의 다 켜졌어.'}])}
+  else if(s==6)cells();else if(s==7)neon();else if(s==8)door();else finish();
+}
+
+/* ---------- title, cards, record for parents ---------- */
+function showTitle(){playing=false;$('title').hidden=false;$('me').value=S.me;const mid=S.step>0&&S.step<9;
+  $('start').textContent=S.step>8?'Play again':mid?'Keep going':'Wake up';$('restart').hidden=!mid}
+function begin(reset){const d=S.days;if(reset){S={...fresh(),me:S.me,done:S.done,days:d,bot:S.bot}}
+  S.me=$('me').value.trim();if(!d.includes(today()))d.push(today());playing=true;save();$('title').hidden=true;tap();enter()}
+$('intro').onsubmit=e=>{e.preventDefault();$('me').blur();begin(S.step>8)};
+$('restart').onclick=()=>begin(true);
+function dialog(...k){const b=el('button',{className:'go',textContent:'Close',type:'button'});b.onclick=()=>{$('parent').hidden=true;$('parent').textContent=''};b.style.marginTop='16px';$('parent').replaceChildren(el('div',{className:'card'},...k,b));$('parent').hidden=false;b.focus()}
+$('cards').onclick=()=>{const has=S.done||S.step>7;dialog(h2('My element cards'),has?neCard():el('p',{textContent:'No cards yet. Bring light to this room to win your first one!'}))};
+$('pbtn').onclick=()=>{const N={light:'손전등 찾기',search:'로봇 부품 찾기',wires:'영어 쪽지 읽고 전선 연결',pattern1:'규칙 찾기 (3단)',pattern2:'규칙 찾기 (5단 또는 6단)',cells:'나눗셈 (18 ÷ 3)',neon:'원소 수수께끼',door:'원자번호 암호'};
+  const rows=Object.keys(N).filter(k=>S.stats[k]).map(k=>el('tr',{},el('td',{textContent:N[k]}),el('td',{textContent:S.stats[k].tries}),el('td',{textContent:S.stats[k].hints})));
+  const t=el('div',{lang:'ko'},h2('부모님 기록'),el('p',{textContent:`탐험한 날: ${S.days.length}일 · 1번 방: ${S.done?'탈출 성공':'탐험 중'}`}),
+    rows.length?el('table',{},el('tr',{},...['퍼즐','다시 시도','함께 생각하기'].map(x=>el('th',{textContent:x}))),...rows):el('p',{textContent:'다시 시도하거나 힌트를 본 퍼즐이 여기에 나타납니다.'}),
+    el('p',{textContent:'힌트를 본 횟수는 점수가 아닙니다. 어떤 내용을 더 재미있게 알려 주면 좋을지 참고해 주세요.'}));dialog(t)};
+
+function start(d){try{const l=JSON.parse(localStorage.getItem(KEY));if(l)S={...fresh(),...l}}catch{}
+  if(d?.S&&d.S.t>=S.t)S={...fresh(),...d.S};paint();showTitle();if(d?.playing){playing=true;$('title').hidden=true;enter()}connect()}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S:JSON.parse(JSON.stringify(S)),playing}));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
